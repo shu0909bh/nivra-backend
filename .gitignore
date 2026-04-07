@@ -1,13 +1,10 @@
-# Environment and secrets
 .venv/
 venv/
 env/
 .env
-
 # Python cache
 __pycache__/
 *.pyc
-
 # Logs
 *.log
 backend-server.log
@@ -15,7 +12,6 @@ backend-server.err.log
 frontend-server.log
 frontend-server.err.log
 startup.log
-
 # Django/runtime artifacts
 db.sqlite3
 backend/db.sqlite3
@@ -23,20 +19,16 @@ staticfiles/
 backend/staticfiles/
 media/
 backend/media/
-
 # Model files
 ml_models/
 ml_models
-
 # Frontend/build artifacts
 node_modules/
 dist/
 dist
-
 # IDE/editor
 .vscode/
 .vscode
 .idea/
-
 # OS files
 .DS_Store
