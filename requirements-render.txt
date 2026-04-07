@@ -1,0 +1,14 @@
+Django==4.2.9
+djangorestframework==3.14.0
+djangorestframework-simplejwt==5.3.1
+django-cors-headers==4.3.1
+python-dotenv==1.0.0
+dj-database-url==2.2.0
+gunicorn==23.0.0
+whitenoise==6.9.0
+psycopg[binary]==3.2.9
+yfinance==0.2.36
+pandas==2.1.4
+numpy==1.26.4
+scikit-learn==1.4.0
+requests==2.31.0
