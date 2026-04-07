@@ -1,5 +1,6 @@
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from django.conf import settings
 
 from predictions import lstm_engine
 from predictions.models import TrainedModel
@@ -50,6 +51,8 @@ def _run_public_lstm_prediction(symbol: str) -> dict:
     model_obj = TrainedModel.objects.filter(symbol=symbol).first()
 
     if not model_obj or model_obj.status != 'ready':
+        if not settings.ENABLE_LSTM_TRAINING:
+            raise RuntimeError('LSTM training is disabled for this deployment.')
         metrics = lstm_engine.train(symbol)
         model_obj, _ = TrainedModel.objects.get_or_create(symbol=symbol)
         model_obj.status = 'ready'

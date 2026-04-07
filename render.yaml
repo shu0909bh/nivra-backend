@@ -1,0 +1,25 @@
+services:
+  - type: web
+    name: stock-oracle-api
+    runtime: python
+    rootDir: stock-oracle/backend
+    buildCommand: pip install -r requirements-render.txt && python manage.py collectstatic --noinput
+    startCommand: python manage.py migrate && gunicorn stock_oracle.wsgi:application --bind 0.0.0.0:$PORT
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.10.13
+      - key: DEBUG
+        value: false
+      - key: SECRET_KEY
+        generateValue: true
+      - key: ALLOWED_HOSTS
+        value: .onrender.com
+      - key: ENABLE_LSTM_TRAINING
+        value: false
+      - key: DATABASE_URL
+        fromDatabase:
+          name: stock-oracle-db
+          property: connectionString
+
+databases:
+  - name: stock-oracle-db

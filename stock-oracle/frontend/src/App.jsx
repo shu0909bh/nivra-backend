@@ -1,7 +1,8 @@
 import { useState, useEffect, useRef, createContext, useContext, useCallback } from "react";
 
 // ─── API config ───────────────────────────────────────────────────────────────
-const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:8000/api";
+const rawApiBase = import.meta.env.VITE_API_URL || "http://localhost:8000";
+const API_BASE = `${rawApiBase.replace(/\/+$/, "").replace(/\/api$/, "")}/api`;
 
 async function fetchPrediction(ticker) {
   const res = await fetch(`${API_BASE}/predict/${ticker}/`);
