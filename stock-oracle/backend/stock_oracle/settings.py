@@ -10,7 +10,7 @@ import dj_database_url
 from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-load_dotenv(BASE_DIR / ".env")
+load_dotenv(BASE_DIR / ".env", override=True)
 
 for proxy_var in (
     "HTTP_PROXY",
@@ -47,7 +47,6 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     "rest_framework",
     "rest_framework_simplejwt",
-    "rest_framework_simplejwt.token_blacklist",
     "corsheaders",
     "users",
     "stocks",
@@ -87,7 +86,19 @@ TEMPLATES = [
 WSGI_APPLICATION = "stock_oracle.wsgi.application"
 
 DATABASE_URL = os.environ.get("DATABASE_URL")
-if DATABASE_URL:
+MONGODB_URI = os.environ.get("MONGODB_URI")
+
+if MONGODB_URI:
+    DATABASES = {
+        "default": {
+            "ENGINE": "djongo",
+            "NAME": "stock_oracle",  # or whatever your db name is
+            "CLIENT": {
+                "host": MONGODB_URI,
+            }
+        }
+    }
+elif DATABASE_URL:
     DATABASES = {
         "default": dj_database_url.parse(DATABASE_URL, conn_max_age=600, ssl_require=True),
     }
@@ -146,7 +157,7 @@ SIMPLE_JWT = {
     "ACCESS_TOKEN_LIFETIME": timedelta(minutes=60),
     "REFRESH_TOKEN_LIFETIME": timedelta(days=7),
     "ROTATE_REFRESH_TOKENS": True,
-    "BLACKLIST_AFTER_ROTATION": True,
+    "BLACKLIST_AFTER_ROTATION": False,
 }
 
 FINNHUB_API_KEY = os.environ.get("FINNHUB_API_KEY", "")
