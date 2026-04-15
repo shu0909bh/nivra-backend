@@ -7,8 +7,16 @@ dj-database-url==2.2.0
 gunicorn==23.0.0
 whitenoise==6.9.0
 psycopg[binary]==3.2.9
-yfinance==0.2.36
-pandas==2.1.4
+
+# MongoDB support
+pymongo==4.6.3
+dnspython==2.4.2
+
+# Data libraries
 numpy==1.26.4
+pandas==2.1.4
 scikit-learn==1.4.0
+yfinance==0.2.36
+
+# Requests
 requests==2.31.0
