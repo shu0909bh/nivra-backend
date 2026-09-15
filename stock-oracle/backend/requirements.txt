@@ -1,19 +1,4 @@
-Django==4.1.13
-djangorestframework==3.14.0
-djangorestframework-simplejwt==5.3.1
-django-cors-headers==4.3.1
-python-dotenv==1.0.0
-dj-database-url==2.2.0
-gunicorn==23.0.0
-whitenoise==6.9.0
-psycopg[binary]==3.2.9
-yfinance==0.2.36
-pandas==2.1.4
-numpy==1.26.4
-scikit-learn==1.4.0
-tensorflow==2.15.0
-requests==2.31.0
-djongo==1.3.6
-pymongo==3.12.3
-dnspython==2.4.2
-sqlparse==0.2.4
+# Full local-development dependency set. The Render build intentionally uses
+# requirements-render.txt so TensorFlow is not installed on the free web service.
+-r requirements-render.txt
+tensorflow==2.15.1

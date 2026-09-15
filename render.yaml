@@ -4,8 +4,10 @@ services:
     runtime: python
     rootDir: stock-oracle/backend
     buildCommand: bash ./build.sh
-    startCommand: gunicorn stock_oracle.wsgi:application
+    startCommand: gunicorn --bind 0.0.0.0:$PORT stock_oracle.wsgi:application
     envVars:
+      - key: PYTHON_VERSION
+        value: "3.11.9"
       - key: DEBUG
         value: "false"
       - key: SECRET_KEY
@@ -23,3 +25,8 @@ services:
 
 databases:
   - name: stock-oracle-db
+    databaseName: stock_oracle
+    user: stock_oracle
+    plan: free
+    region: singapore
+    postgresMajorVersion: "17"

@@ -86,19 +86,10 @@ TEMPLATES = [
 WSGI_APPLICATION = "stock_oracle.wsgi.application"
 
 DATABASE_URL = os.environ.get("DATABASE_URL")
-MONGODB_URI = os.environ.get("MONGODB_URI")
 
-if MONGODB_URI:
-    DATABASES = {
-        "default": {
-            "ENGINE": "djongo",
-            "NAME": "stock_oracle",  # or whatever your db name is
-            "CLIENT": {
-                "host": MONGODB_URI,
-            }
-        }
-    }
-elif DATABASE_URL:
+# The project uses Django's relational ORM, so PostgreSQL is the supported
+# production database. Render supplies DATABASE_URL from render.yaml.
+if DATABASE_URL:
     DATABASES = {
         "default": dj_database_url.parse(DATABASE_URL, conn_max_age=600, ssl_require=True),
     }
