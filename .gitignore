@@ -27,8 +27,17 @@ node_modules/
 dist/
 dist
 # IDE/editor
-.vscode/
-.vscode
+.vscode/*
+!.vscode/tasks.json
+!.vscode/settings.json
 .idea/
 # OS files
 .DS_Store
+.env.*
+!.env.example
+*.sqlite3*
+
+# Local Nivra database, credentials and development cache
+.nivra-local/
+.ruff_cache/
+.pytest_cache/

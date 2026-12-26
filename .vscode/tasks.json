@@ -1,0 +1,19 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Nivra - Start locally",
+      "type": "process",
+      "command": "python3",
+      "args": ["start.py"],
+      "windows": {
+        "command": "cmd.exe",
+        "args": ["/d", "/c", "Start-Nivra.cmd"]
+      },
+      "options": { "cwd": "${workspaceFolder}" },
+      "group": { "kind": "build", "isDefault": true },
+      "presentation": { "reveal": "always", "panel": "dedicated", "clear": true },
+      "problemMatcher": []
+    }
+  ]
+}
