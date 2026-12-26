@@ -9,8 +9,8 @@ Python 3.12 (64-bit), Node.js 24 LTS with npm aur internet chahiye. Standard Win
 1. Dono repositories ko ek hi parent folder mein clone karein. PowerShell mein ye commands chalayein. Agar pehle se dono Nivra checkouts hain, dobara clone karne ki zaroorat nahi hai.
 
 ```powershell
-git clone https://github.com/shu0909bh/stock-backend.git nivra-backend
-git clone https://github.com/shu0909bh/stock-frontend.git nivra-frontend
+git clone https://github.com/shu0909bh/nivra-backend.git nivra-backend
+git clone https://github.com/shu0909bh/nivra-frontend.git nivra-frontend
 cd nivra-backend
 ```
 

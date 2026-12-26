@@ -4,11 +4,11 @@ Django REST API for Indian stock research. Nivra combines NSE market data from U
 
 ## Run Nivra locally
 
-Clone the [React frontend](https://github.com/shu0909bh/stock-frontend) next to this repository. With Python 3.12 and Node.js 24 installed, run these commands in a fresh Windows PowerShell folder.
+Clone the [React frontend](https://github.com/shu0909bh/nivra-frontend) next to this repository. With Python 3.12 and Node.js 24 installed, run these commands in a fresh Windows PowerShell folder.
 
 ```powershell
-git clone https://github.com/shu0909bh/stock-backend.git nivra-backend
-git clone https://github.com/shu0909bh/stock-frontend.git nivra-frontend
+git clone https://github.com/shu0909bh/nivra-backend.git nivra-backend
+git clone https://github.com/shu0909bh/nivra-frontend.git nivra-frontend
 cd nivra-backend
 py -3.12 start.py
 ```
