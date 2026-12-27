@@ -4,6 +4,7 @@ from . import views
 from .views import HistoryView, InfoView, MoversView, QuoteView, SearchView
 
 urlpatterns = [
+    path("accuracy/<str:symbol>/", views.AccuracyView.as_view()),
     path("upstox/", views.CheckUpstoxView.as_view()),
     path("minutes/<str:symbol>/", views.MinuteView.as_view()),
     path("quotes/", views.BatchView.as_view()),

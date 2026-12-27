@@ -10,12 +10,13 @@ from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import serializers
 from rest_framework.exceptions import ValidationError
-from rest_framework.permissions import AllowAny
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from users.permissions import MarketAccess
 
+from . import replay
 from .feeds import intraday, upstox_snapshots
 from .models import Instrument, PriceAlert
 from .research import compare, simulate, technicals
@@ -30,13 +31,13 @@ from .services import (
 
 
 class PublicView(APIView):
-    permission_classes = [MarketAccess]
+    permission_classes = (MarketAccess,)
     throttle_scope = "market"
 
 
 class HealthView(APIView):
-    authentication_classes = []
-    permission_classes = [AllowAny]
+    authentication_classes = ()
+    permission_classes = (AllowAny,)
     throttle_scope = None
 
     def get(self, request):
@@ -47,6 +48,8 @@ class HealthView(APIView):
             {
                 "ok": True,
                 "private": settings.PRODUCTION,
+                "member_signup": True,
+                "archive_count": len(replay.catalogue()),
                 "owner_setup": bool(settings.NIVRA_SETUP_CODE)
                 and not get_user_model().objects.filter(is_market_owner=True).exists(),
                 "database": connection.vendor,
@@ -185,14 +188,35 @@ class BatchView(PublicView):
         return Response({"quotes": rows, "notice": cache.get("feed-notice")})
 
 
+class AccuracyView(PublicView):
+    throttle_scope = "forecast"
+
+    def get(self, request, symbol):
+        from predictions.engine import validation_history
+
+        data = history(instrument(symbol))
+        return Response(
+            {
+                "source": data["history_source"],
+                **validation_history(data["bars"], replay.read_horizon(request)),
+            }
+        )
+
+
 class CompareView(PublicView):
+    archive = False
+
     def get(self, request):
         period = request.query_params.get("period", "63")
         if period not in ("22", "63", "126", "252"):
             raise ValidationError({"detail": "Unsupported date range."})
         series = {}
         for item in instruments(request, 2, 4):
-            data = history(item)
+            data = (
+                replay.series(replay.available(item.symbol))
+                if self.archive
+                else history(item)
+            )
             if data["stale"]:
                 raise DataUnavailable(f"Waiting for fresh history for {item.symbol}.")
             series[item.symbol] = {r["day"]: r["close"] for r in data["bars"]}
@@ -210,6 +234,7 @@ class Parameters(serializers.Serializer):
 
 
 class SimulationView(PublicView):
+    archive = False
     throttle_scope = "forecast"
 
     def get(self, request, symbol):
@@ -222,12 +247,26 @@ class SimulationView(PublicView):
         p = params.validated_data
         if p["slow"] <= p["fast"]:
             raise ValidationError({"detail": "Slow period must exceed fast period."})
-        data = history(instrument(symbol))
+        data = (
+            replay.series(replay.available(symbol))
+            if self.archive
+            else history(instrument(symbol))
+        )
         if data["stale"]:
             raise DataUnavailable("Refresh the daily prices before testing a strategy.")
         return Response(
             {"source": data["history_source"], **simulate(data["bars"], **p)}
         )
+
+
+class ReplayCompareView(CompareView):
+    archive = True
+    permission_classes = (IsAuthenticated,)
+
+
+class ReplayTestView(SimulationView):
+    archive = True
+    permission_classes = (IsAuthenticated,)
 
 
 class CsvView(PublicView):
@@ -282,6 +321,7 @@ def alerts(user):
 
 
 class AlertsView(APIView):
+    permission_classes = (IsAuthenticated,)
     throttle_scope = "market"
 
     def get(self, request):
@@ -292,6 +332,8 @@ class AlertsView(APIView):
         fields.is_valid(raise_exception=True)
         params = fields.validated_data
         stock = instrument(params.pop("symbol"))
+        if replay.is_member(request):
+            replay.available(stock.symbol)
         with transaction.atomic():
             get_user_model().objects.select_for_update().get(pk=request.user.pk)
             if PriceAlert.objects.filter(owner=request.user).count() >= 30:
@@ -307,12 +349,15 @@ class AlertsView(APIView):
 
 
 class DeleteAlertView(APIView):
+    permission_classes = (IsAuthenticated,)
+
     def delete(self, request, pk):
         get_object_or_404(PriceAlert, owner=request.user, pk=pk).delete()
         return Response({"alerts": alerts(request.user)})
 
 
 class CheckView(APIView):
+    permission_classes = (IsAuthenticated,)
     throttle_scope = "forecast"
 
     def post(self, request):
@@ -322,9 +367,16 @@ class CheckView(APIView):
             ).select_related("instrument")
         )
         stocks = {a.instrument_id: a.instrument for a in pending}
-        snapshots = upstox_snapshots(list(stocks.values())) if pending else {}
+        member = replay.is_member(request)
+        snapshots = (
+            upstox_snapshots(list(stocks.values())) if pending and not member else {}
+        )
         quotes = {}
         for key, stock in stocks.items():
+            if member:
+                if key in replay.catalogue():
+                    quotes[key] = replay.series(key)["quote"]
+                continue
             try:
                 q = snapshots.get(key)
                 if not q or q["state"] != "live":

@@ -15,6 +15,20 @@ class RegisterSerializer(serializers.ModelSerializer):
         model = User
         fields = ("username", "email", "password", "password2")
 
+    def validate_username(self, value):
+        if User.objects.filter(username__iexact=value).exists() or "@" in value:
+            raise serializers.ValidationError(
+                "Choose a different username without an @ sign."
+            )
+        return value
+
+    def validate_email(self, value):
+        if User.objects.filter(email__iexact=value).exists():
+            raise serializers.ValidationError(
+                "This email is already registered. Please sign in."
+            )
+        return value.lower()
+
     def validate(self, attrs):
         if settings.PRODUCTION and len(attrs["password"]) < 12:
             raise serializers.ValidationError(
@@ -35,7 +49,11 @@ class RegisterSerializer(serializers.ModelSerializer):
 
 
 class UserSerializer(serializers.ModelSerializer):
+    is_owner = serializers.BooleanField(
+        source="is_market_owner", read_only=True, default=False
+    )
+
     class Meta:
         model = User
-        fields = ("id", "username", "email", "watchlist", "created_at")
+        fields = ("id", "username", "email", "watchlist", "created_at", "is_owner")
         read_only_fields = ("id", "created_at", "watchlist")

@@ -148,6 +148,7 @@ REST_FRAMEWORK = {
         "market": "150/min",
         "forecast": "25/min",
         "login": "12/min",
+        "signup": "8/min",
     },
     "DEFAULT_AUTHENTICATION_CLASSES": (
         "rest_framework_simplejwt.authentication.JWTAuthentication",

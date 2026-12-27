@@ -47,7 +47,7 @@ def fit_return(x, y, origin, horizon):
     return float(target.mean() + ((x[origin] - mean) / scale) @ weights)
 
 
-def estimate(bars, horizon):
+def _evaluate(bars, horizon, details=False):
     if len(bars) < 200:
         raise DataUnavailable("The model needs at least 200 completed sessions.")
     prices = np.array([bar["close"] for bar in bars], dtype=float)
@@ -56,12 +56,33 @@ def estimate(bars, horizon):
     x = features(prices)
     prices = prices[20:]
     y = np.log(prices[horizon:] / prices[:-horizon])
-    errors, baseline = [], []
+    errors, baseline, rows = [], [], []
     for origin in range(len(y) - VALIDATION_SIZE, len(y)):
         pred = prices[origin] * np.exp(fit_return(x, y, origin, horizon))
         actual = prices[origin + horizon]
         errors.append(abs(pred / actual - 1) * 100)
         baseline.append(abs(prices[origin] / actual - 1) * 100)
+        if details:
+            if not np.isfinite(pred):
+                raise DataUnavailable("Unstable validation result.")
+            rows.append(
+                {
+                    "start": bars[20 + origin]["day"],
+                    "end": bars[20 + origin + horizon]["day"],
+                    "close": float(prices[origin]),
+                    "forecast": round(float(pred), 2),
+                    "actual": float(actual),
+                    "error": round(float(errors[-1]), 2),
+                    "baseline": round(float(baseline[-1]), 2),
+                }
+            )
+    if details:
+        return {
+            "horizon": horizon,
+            "rows": rows,
+            "mape": round(float(np.mean(errors)), 2),
+            "baseline_mape": round(float(np.mean(baseline)), 2),
+        }
     change = np.expm1(fit_return(x, y, len(x) - 1, horizon))
     target = prices[-1] * (1 + change)
     if not np.isfinite(target) or target <= 0:
@@ -81,6 +102,14 @@ def estimate(bars, horizon):
             "tests": len(errors),
         },
     }
+
+
+def estimate(bars, horizon):
+    return _evaluate(bars, horizon)
+
+
+def validation_history(bars, horizon):
+    return _evaluate(bars, horizon, details=True)
 
 
 def forecast(item, horizon):
