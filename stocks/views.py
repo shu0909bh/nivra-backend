@@ -14,6 +14,8 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from users.permissions import MarketAccess
+
 from .feeds import intraday, upstox_snapshots
 from .models import Instrument, PriceAlert
 from .research import compare, simulate, technicals
@@ -28,12 +30,13 @@ from .services import (
 
 
 class PublicView(APIView):
-    authentication_classes = []
-    permission_classes = [AllowAny]
+    permission_classes = [MarketAccess]
     throttle_scope = "market"
 
 
-class HealthView(PublicView):
+class HealthView(APIView):
+    authentication_classes = []
+    permission_classes = [AllowAny]
     throttle_scope = None
 
     def get(self, request):
@@ -43,6 +46,9 @@ class HealthView(PublicView):
         return Response(
             {
                 "ok": True,
+                "private": settings.PRODUCTION,
+                "owner_setup": bool(settings.NIVRA_SETUP_CODE)
+                and not get_user_model().objects.filter(is_market_owner=True).exists(),
                 "database": connection.vendor,
                 "instruments": Instrument.objects.filter(active=True).count(),
                 "history": settings.HISTORY_PROVIDER,
@@ -354,7 +360,7 @@ class CheckView(APIView):
 
 
 class CheckUpstoxView(PublicView):
-    """Test a local market quote without exposing credentials or making an order."""
+    """Check private quote access without exposing credentials or placing orders."""
 
     throttle_scope = "login"
 
@@ -362,13 +368,17 @@ class CheckUpstoxView(PublicView):
         from .feeds import upstox
         from .services import PROVIDER_ERRORS
 
-        if settings.PRODUCTION or not settings.MARKET_ENABLED:
+        if (
+            settings.PRODUCTION and not settings.PRIVATE_OWNER
+        ) or not settings.MARKET_ENABLED:
             raise DataUnavailable("This check is only available in local mode.")
         if not settings.UPSTOX_ACCESS_TOKEN:
             return Response(
                 {
                     "ok": False,
-                    "detail": "Start Nivra with --upstox to set your token, then check again.",
+                    "detail": "Set UPSTOX_ACCESS_TOKEN on the backend in Render, then redeploy."
+                    if settings.PRODUCTION
+                    else "Start Nivra with --upstox to set your token, then check again.",
                 }
             )
         item = instrument("RELIANCE")
@@ -390,7 +400,7 @@ class CheckUpstoxView(PublicView):
         except PROVIDER_ERRORS as exc:
             status = getattr(getattr(exc, "response", None), "status_code", None)
             detail = {
-                401: "Upstox rejected the token. Restart with --upstox to replace it.",
+                401: "Upstox rejected the token. Update it in your backend environment and restart.",
                 403: "Quote access denied. Check your Upstox market data permissions.",
                 429: "Upstox rate limit reached. Wait a minute and try again.",
             }.get(

@@ -132,7 +132,7 @@ def intraday(item, minutes):
     from .services import PROVIDER_ERRORS, DataUnavailable, enabled, valid_ohlc
 
     enabled()
-    if settings.PRODUCTION:
+    if settings.PRODUCTION and not settings.PRIVATE_OWNER:
         raise DataUnavailable("Intraday feed is for local research only.")
     cache_key = f"intraday:{item.symbol}:{minutes}"
     if hit := cache.get(cache_key):

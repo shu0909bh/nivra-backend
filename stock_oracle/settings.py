@@ -31,7 +31,11 @@ def env_list(name: str, default: str = "") -> list[str]:
 
 PRODUCTION = os.getenv("RENDER") == "true" or os.getenv("APP_ENV") == "production"
 DEBUG = env_bool("DEBUG", not PRODUCTION) and not PRODUCTION
-SECRET_KEY = os.getenv("SECRET_KEY") or os.getenv("DJANGO_SECRET_KEY")
+SECRET_KEY = (
+    os.getenv("NIVRA_DJANGO_KEY")
+    or os.getenv("SECRET_KEY")
+    or os.getenv("DJANGO_SECRET_KEY")
+)
 if not SECRET_KEY:
     if not DEBUG:
         raise ImproperlyConfigured("Set SECRET_KEY in the server environment.")
@@ -58,6 +62,7 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     "corsheaders.middleware.CorsMiddleware",
     "django.middleware.security.SecurityMiddleware",
+    "stock_oracle.privacy.PrivateApiResponses",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
@@ -147,7 +152,7 @@ REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": (
         "rest_framework_simplejwt.authentication.JWTAuthentication",
     ),
-    "DEFAULT_PERMISSION_CLASSES": ("rest_framework.permissions.IsAuthenticated",),
+    "DEFAULT_PERMISSION_CLASSES": ("users.permissions.OwnerAccess",),
 }
 
 SIMPLE_JWT = {
@@ -162,10 +167,17 @@ NEO_CONSUMER_KEY = os.getenv("NEO_CONSUMER_KEY", "").strip()
 HISTORY_PROVIDER = os.getenv("HISTORY_PROVIDER", "upstox").strip().lower()
 if HISTORY_PROVIDER not in {"upstox", "neo", "yahoo"}:
     raise ImproperlyConfigured("HISTORY_PROVIDER must be upstox, yahoo or neo.")
-# Private broker access is not a public website data subscription.
-MARKET_ENABLED = not PRODUCTION or (
-    HISTORY_PROVIDER == "neo"
-    and not UPSTOX_ACCESS_TOKEN
-    and bool(NEO_CONSUMER_KEY)
-    and env_bool("PUBLIC_DATA_LICENSE_CONFIRMED")
-)
+
+NIVRA_SETUP_CODE = os.getenv("NIVRA_SETUP_CODE", "").strip() if PRODUCTION else ""
+PRIVATE_OWNER = PRODUCTION and env_bool("NIVRA_PRIVATE_MODE")
+# Hosted broker routes always check owner access, including exports and history.
+MARKET_ENABLED = not PRODUCTION or PRIVATE_OWNER
+if PRODUCTION:
+    AUTH_PASSWORD_VALIDATORS.extend(
+        [
+            {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
+            {
+                "NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"
+            },
+        ]
+    )

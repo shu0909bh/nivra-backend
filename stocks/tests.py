@@ -7,9 +7,10 @@ import requests
 from django.core.cache import cache
 from django.test import TestCase, override_settings
 from django.utils import timezone
+from rest_framework.test import APIClient
+
 from predictions.engine import forecast
 from predictions.models import Prediction
-from rest_framework.test import APIClient
 
 from .models import DailyBar, Instrument, StockCache
 from .services import IST, get_quote, history, live_snapshot, search_symbols
@@ -346,7 +347,7 @@ class MarketTests(TestCase):
         self.assertFalse(self.api.post(endpoint).json()["ok"])
         provider.assert_not_called()
         with self.settings(PRODUCTION=True, UPSTOX_ACCESS_TOKEN="fixture"):
-            self.assertEqual(self.api.post(endpoint).status_code, 503)
+            self.assertEqual(self.api.post(endpoint).status_code, 401)
             provider.assert_not_called()
         with self.settings(PRODUCTION=False, UPSTOX_ACCESS_TOKEN="fixture"):
             Instrument.objects.create(
@@ -369,3 +370,63 @@ class MarketTests(TestCase):
             self.assertFalse(response["ok"])
             self.assertIn("rejected", response["detail"])
             self.assertNotIn("must be hidden", str(response))
+
+    @override_settings(
+        PRODUCTION=True, PRIVATE_OWNER=True, NIVRA_SETUP_CODE="setup-fixture"
+    )
+    def test_hosted_data_requires_single_owner_and_is_not_cached(self):
+        from users.models import User
+
+        paths = [
+            "stocks/history/INFY/",
+            "quote/INFY/",
+            "stocks/quotes/?symbols=INFY",
+            "stocks/movers/",
+            "stocks/csv/INFY/",
+            "stocks/minutes/INFY/",
+            "predict/INFY/",
+            "stocks/search/?q=INFY",
+            "predictions/models/",
+            "predictions/history/INFY/",
+            "stocks/backtest/INFY/",
+            "stocks/compare/?symbols=INFY,TCS",
+        ]
+        self.assertTrue(self.api.get("/api/health/").json()["owner_setup"])
+        for path in paths:
+            self.assertEqual(self.api.get("/api/" + path).status_code, 401, path)
+        self.download.assert_not_called()
+        outsider = User.objects.create_user(
+            username="ordinary", email="other@example.invalid"
+        )
+        self.api.force_authenticate(outsider)
+        for path in paths:
+            self.assertEqual(self.api.get("/api/" + path).status_code, 403, path)
+        self.api.force_authenticate(None)
+        args = dict(
+            username="owner",
+            email="owner@example.invalid",
+            password="MyTestPass!2727",
+            password2="MyTestPass!2727",
+        )
+        self.assertEqual(self.api.post("/api/auth/register/", args).status_code, 403)
+        args["setup_code"] = "setup-fixture"
+        result = self.api.post("/api/auth/register/", args)
+        self.assertEqual(result.status_code, 201)
+        self.assertFalse(self.api.get("/api/health/").json()["owner_setup"])
+        self.assertEqual(
+            self.api.post(
+                "/api/auth/register/",
+                {**args, "username": "second", "email": "new@example.invalid"},
+            ).status_code,
+            403,
+        )
+        self.api.credentials(HTTP_AUTHORIZATION="Bearer " + result.json()["access"])
+        response = self.api.get("/api/stocks/history/INFY/")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("no-store", response["Cache-Control"])
+        self.assertNotIn("setup-fixture", str(response.content))
+
+    @override_settings(PRODUCTION=True, PRIVATE_OWNER=True, NIVRA_SETUP_CODE="")
+    def test_missing_code_disables_enrollment(self):
+        self.assertEqual(self.api.post("/api/auth/register/", {}).status_code, 403)
+        self.assertFalse(self.api.get("/api/health/").json()["owner_setup"])

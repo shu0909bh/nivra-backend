@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.contrib.auth.password_validation import validate_password
 from rest_framework import serializers
 
@@ -15,6 +16,10 @@ class RegisterSerializer(serializers.ModelSerializer):
         fields = ("username", "email", "password", "password2")
 
     def validate(self, attrs):
+        if settings.PRODUCTION and len(attrs["password"]) < 12:
+            raise serializers.ValidationError(
+                {"password": "Use at least 12 characters."}
+            )
         if attrs["password"] != attrs["password2"]:
             raise serializers.ValidationError({"password": "Passwords do not match."})
         return attrs

@@ -1,4 +1,9 @@
+from secrets import compare_digest
+
+from django.conf import settings
+from django.db import IntegrityError, transaction
 from rest_framework import generics, status
+from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -16,6 +21,8 @@ from .serializers import RegisterSerializer, UserSerializer
 class MyTokenObtainPairSerializer(TokenObtainPairSerializer):
     def validate(self, attrs):
         data = super().validate(attrs)
+        if settings.PRODUCTION and not self.user.is_market_owner:
+            raise PermissionDenied("This sign-in is reserved for the research owner.")
         data["username"] = self.user.username
         data["email"] = self.user.email
         return data
@@ -34,10 +41,34 @@ class RegisterView(generics.CreateAPIView):
     serializer_class = RegisterSerializer
 
     def create(self, request, *args, **kwargs):
+        if settings.PRODUCTION:
+            code = (
+                request.data.get("setup_code", "")
+                if isinstance(request.data, dict)
+                else ""
+            )
+            if (
+                not settings.NIVRA_SETUP_CODE
+                or not isinstance(code, str)
+                or not compare_digest(code.encode(), settings.NIVRA_SETUP_CODE.encode())
+                or User.objects.filter(is_market_owner=True).exists()
+            ):
+                raise PermissionDenied(
+                    "Owner setup is unavailable or the setup code is invalid."
+                )
         serializer = self.get_serializer(data=request.data)
         if not serializer.is_valid():
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
-        user = serializer.save()
+        try:
+            with transaction.atomic():
+                user = serializer.save()
+                if settings.PRODUCTION:
+                    user.is_market_owner = True
+                    user.save(update_fields=["is_market_owner"])
+        except IntegrityError:
+            raise ValidationError(
+                {"detail": "This account cannot be created."}
+            ) from None
         refresh = RefreshToken.for_user(user)
         return Response(
             {

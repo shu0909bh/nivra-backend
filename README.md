@@ -44,4 +44,8 @@ The model estimates log returns using a separate ridge regression for each horiz
 
 The backtest applies a moving-average decision from the previous close at the next available open. It assumes fractional shares, full allocation or cash, and a user-defined cost in basis points for each entry or exit. Open holdings are marked to the final close. No forced liquidation fee, tax model, dividend reinvestment or order placement is included.
 
-The private feed is disabled in production. See [the local guide](START-HERE.md) before considering any hosting or market data licensing changes.
+## Hosted access
+
+The public dashboard processes visitor CSV files in browser memory. Hosted broker routes require the single provisioned owner. On Render set APP_ENV=production, DEBUG=False, NIVRA_PRIVATE_MODE=true, NIVRA_BOOTSTRAP=1, DATABASE_URL, NIVRA_DJANGO_KEY and a long random NIVRA_SETUP_CODE. Keep all secrets in backend environment settings. Start Gunicorn from the project root so it reads gunicorn.conf.py. The startup hook applies migrations, collects static files and refreshes the NSE symbol catalogue.
+
+Open Owner sign in and choose Set up owner access. Enter the private setup code from Render and choose a unique password. Registration automatically closes after the first successful setup. Remove the setup code from Render after enrolment. Configure UPSTOX_ACCESS_TOKEN only in Render for private quote polling. Without it the terminal attempts historical access only. Never put broker credentials in a frontend build.
